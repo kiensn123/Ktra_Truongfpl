@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kiểm Thử Web Service Quản Lý Nhân Viên FPT</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background-color: #f4f4f9; }
+        h1, h2 { color: #333; border-bottom: 2px solid #5cb85c; padding-bottom: 5px; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .section { margin-bottom: 30px; border: 1px solid #ddd; padding: 15px; border-radius: 5px; }
+        label { display: block; margin-top: 10px; font-weight: bold; }
+        input[type="text"], input[type="number"] { width: 100%; padding: 8px; margin-top: 5px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        button { background-color: #5cb85c; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; margin-top: 15px; font-size: 16px; }
+        button:hover { background-color: #4cae4c; }
+        #employeesTable { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        #employeesTable th, #employeesTable td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        #employeesTable th { background-color: #5cb85c; color: white; }
+        .message { margin-top: 15px; padding: 10px; border-radius: 4px; font-weight: bold; }
+        .success { background-color: #dff0d8; color: #3c763d; }
+        .error { background-color: #f2dede; color: #a94442; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Kiểm Thử Web Services Quản Lý Nhân Viên</h1>
+    <p>Endpoints API: <code>/api/employees</code> trên cổng 8080</p>
+    <hr>
+
+    <div class="section">
+        <h2>1. Lấy Tất Cả Nhân Viên (GET /api/employees)</h2>
+        <button onclick="getEmployees()">Lấy Danh Sách Nhân Viên</button>
+        <table id="employeesTable">
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Tên (Name)</th>
+                <th>Lương (Salary)</th>
+            </tr>
+            </thead>
+            <tbody>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="section">
+        <h2>2. Thêm Nhân Viên Mới (POST /api/employees)</h2>
+        <label for="addName">Tên:</label>
+        <input type="text" id="addName" required>
+        <label for="addSalary">Lương:</label>
+        <input type="number" id="addSalary" required>
+        <button onclick="addEmployee()">Thêm Nhân Viên</button>
+        <div id="addMessage" class="message"></div>
+    </div>
+
+    <div class="section">
+        <h2>3. Cập Nhật Nhân Viên (PUT /api/employees/{id})</h2>
+        <label for="updateId">ID Nhân Viên Cần Cập Nhật:</label>
+        <input type="number" id="updateId" required>
+        <label for="updateName">Tên Mới:</label>
+        <input type="text" id="updateName" required>
+        <label for="updateSalary">Lương Mới:</label>
+        <input type="number" id="updateSalary" required>
+        <button onclick="updateEmployee()">Cập Nhật Nhân Viên</button>
+        <div id="updateMessage" class="message"></div>
+    </div>
+
+</div>
+
+<script>
+    const API_URL = 'http://localhost:8080/api/employees';
+
+    // --- 1. GET EMPLOYEES ---
+    async function getEmployees() {
+        const tableBody = document.querySelector('#employeesTable tbody');
+        tableBody.innerHTML = '<tr><td colspan="3">Đang tải...</td></tr>';
+
+        try {
+            const response = await fetch(API_URL);
+            if (!response.ok) {
+                throw new Error(`Lỗi HTTP: ${response.status}`);
+            }
+            const employees = await response.json();
+
+            tableBody.innerHTML = ''; // Xóa thông báo tải
+
+            if (employees.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="3">Chưa có nhân viên nào trong database.</td></tr>';
+                return;
+            }
+
+            employees.forEach(employee => {
+                const row = tableBody.insertRow();
+                row.insertCell().textContent = employee.id;
+                row.insertCell().textContent = employee.name;
+                row.insertCell().textContent = employee.salary.toLocaleString('vi-VN');
+            });
+
+        } catch (error) {
+            tableBody.innerHTML = `<tr><td colspan="3" class="error">Lỗi khi lấy dữ liệu: ${error.message}. Đảm bảo API đang chạy!</td></tr>`;
+            console.error('Fetch Error:', error);
+        }
+    }
+
+    // --- 2. ADD EMPLOYEE ---
+    async function addEmployee() {
+        const name = document.getElementById('addName').value;
+        const salary = parseFloat(document.getElementById('addSalary').value);
+        const messageDiv = document.getElementById('addMessage');
+
+        if (!name || isNaN(salary)) {
+            messageDiv.className = 'message error';
+            messageDiv.textContent = 'Vui lòng nhập Tên và Lương hợp lệ.';
+            return;
+        }
+
+        const newEmployee = { name, salary };
+
+        try {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(newEmployee)
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+                messageDiv.className = 'message success';
+                messageDiv.textContent = `Thêm thành công! ID: ${result.id}, Tên: ${result.name}.`;
+                getEmployees(); // Cập nhật lại danh sách
+            } else {
+                messageDiv.className = 'message error';
+                messageDiv.textContent = `Lỗi khi thêm: ${result.message || response.statusText}`;
+            }
+
+        } catch (error) {
+            messageDiv.className = 'message error';
+            messageDiv.textContent = `Lỗi kết nối: ${error.message}. Đảm bảo API đang chạy!`;
+            console.error('Fetch Error:', error);
+        }
+    }
+
+    // --- 3. UPDATE EMPLOYEE ---
+    async function updateEmployee() {
+        const id = document.getElementById('updateId').value;
+        const name = document.getElementById('updateName').value;
+        const salary = parseFloat(document.getElementById('updateSalary').value);
+        const messageDiv = document.getElementById('updateMessage');
+
+        if (!id || !name || isNaN(salary)) {
+            messageDiv.className = 'message error';
+            messageDiv.textContent = 'Vui lòng nhập ID, Tên và Lương hợp lệ.';
+            return;
+        }
+
+        const updatedEmployee = { id: parseInt(id), name, salary };
+
+        try {
+            const response = await fetch(`${API_URL}/${id}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(updatedEmployee)
+            });
+
+            // Xử lý response vì PUT có thể trả về 200 OK (có body) hoặc 204 No Content
+            const isJson = response.headers.get('content-type')?.includes('application/json');
+            const result = isJson ? await response.json() : { id: id, name: name }; // Nếu 204 thì tự tạo object success
+
+            if (response.ok) {
+                messageDiv.className = 'message success';
+                messageDiv.textContent = `Cập nhật thành công nhân viên ID: ${id} thành tên: ${result.name}.`;
+                getEmployees(); // Cập nhật lại danh sách
+            } else {
+                messageDiv.className = 'message error';
+                messageDiv.textContent = `Lỗi khi cập nhật: Nhân viên ID ${id} không tồn tại hoặc lỗi server (${response.statusText})`;
+            }
+
+        } catch (error) {
+            messageDiv.className = 'message error';
+            messageDiv.textContent = `Lỗi kết nối: ${error.message}. Đảm bảo API đang chạy!`;
+            console.error('Fetch Error:', error);
+        }
+    }
+
+    // Tải danh sách nhân viên khi trang được mở
+    window.onload = getEmployees;
+</script>
+
+</body>
+</html>
